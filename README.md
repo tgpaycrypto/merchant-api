@@ -87,6 +87,23 @@ with TgPayCrypto(token, testnet=True) as api:
 Every method of the API, sync and asyncio, and webhook signature verification:
 [`sdk/python/`](sdk/python/) · [PyPI](https://pypi.org/project/tgpaycrypto/).
 
+## Node.js SDK
+
+```bash
+npm install tgpaycrypto
+```
+
+```js
+import { TgPayCrypto } from "tgpaycrypto";
+
+const api = new TgPayCrypto(token, { testnet: true });
+const invoice = await api.createInvoice({ asset: "USDT", amount: "5", client_invoice_id: "order-1001" });
+console.log(invoice.mini_app_invoice_url);
+```
+
+Every method of the API with TypeScript types, and webhook signature verification; no dependencies:
+[`sdk/node/`](sdk/node/) · [npm](https://www.npmjs.com/package/tgpaycrypto).
+
 ## Examples
 
 | | create an invoice | webhook receiver |
