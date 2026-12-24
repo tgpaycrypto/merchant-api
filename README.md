@@ -70,6 +70,23 @@ def verify(secret: str, raw_body: bytes, signature: str) -> bool:
 
 Respond `2xx` quickly and dedupe on `update_id` — failed deliveries are retried.
 
+## Python SDK
+
+```bash
+pip install tgpaycrypto
+```
+
+```python
+from tgpaycrypto import TgPayCrypto
+
+with TgPayCrypto(token, testnet=True) as api:
+    invoice = api.create_invoice(asset="USDT", amount="5", client_invoice_id="order-1001")
+    print(invoice["mini_app_invoice_url"])
+```
+
+Every method of the API, sync and asyncio, and webhook signature verification:
+[`sdk/python/`](sdk/python/) · [PyPI](https://pypi.org/project/tgpaycrypto/).
+
 ## Examples
 
 | | create an invoice | webhook receiver |
