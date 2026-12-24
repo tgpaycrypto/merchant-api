@@ -104,6 +104,23 @@ console.log(invoice.mini_app_invoice_url);
 Every method of the API with TypeScript types, and webhook signature verification; no dependencies:
 [`sdk/node/`](sdk/node/) · [npm](https://www.npmjs.com/package/tgpaycrypto).
 
+## PHP SDK
+
+```bash
+composer require tgpaycrypto/merchant-api
+```
+
+```php
+use TgPayCrypto\Client;
+
+$api = new Client($token, testnet: true);
+$invoice = $api->createInvoice(asset: 'USDT', amount: '5', client_invoice_id: 'order-1001');
+echo $invoice['mini_app_invoice_url'];
+```
+
+Every method of the API with typed arguments, and webhook signature verification; no dependencies:
+[`sdk/php/`](sdk/php/) · [Packagist](https://packagist.org/packages/tgpaycrypto/merchant-api).
+
 ## Examples
 
 | | create an invoice | webhook receiver |
