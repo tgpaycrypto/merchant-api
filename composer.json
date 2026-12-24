@@ -1,0 +1,59 @@
+{
+  "name": "tgpaycrypto/merchant-api",
+  "description": "PHP client for the TgPay Crypto Merchant API: crypto invoices, payouts, checks, subscriptions and signed webhooks in Telegram",
+  "type": "library",
+  "keywords": [
+    "telegram",
+    "crypto",
+    "payments",
+    "usdt",
+    "invoice",
+    "webhook",
+    "merchant-api",
+    "bot"
+  ],
+  "homepage": "https://tgpaycrypto.com/en/api/",
+  "license": "MIT",
+  "authors": [
+    {
+      "name": "TgPay Crypto",
+      "email": "team@tgpaycrypto.com",
+      "homepage": "https://tgpaycrypto.com/"
+    }
+  ],
+  "support": {
+    "docs": "https://docs.tgpaycrypto.com/",
+    "issues": "https://github.com/tgpaycrypto/merchant-api/issues",
+    "source": "https://github.com/tgpaycrypto/merchant-api"
+  },
+  "require": {
+    "php": ">=8.1",
+    "ext-curl": "*",
+    "ext-json": "*"
+  },
+  "require-dev": {
+    "phpunit/phpunit": "^10.5 || ^11.5 || ^12.0"
+  },
+  "autoload": {
+    "psr-4": {
+      "TgPayCrypto\\": "sdk/php/src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "TgPayCrypto\\Tests\\": "sdk/php/tests/",
+      "TgPayCrypto\\Tools\\": "sdk/php/tools/"
+    }
+  },
+  "scripts": {
+    "gen": "@php sdk/php/tools/gen.php",
+    "check-spec": "@php sdk/php/tools/check-spec.php",
+    "test": [
+      "@php sdk/php/tools/gen.php --check",
+      "phpunit -c sdk/php/phpunit.xml.dist"
+    ]
+  },
+  "config": {
+    "sort-packages": true
+  }
+}
