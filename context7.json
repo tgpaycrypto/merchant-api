@@ -1,0 +1,23 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "TgPay Crypto Merchant API",
+  "description": "Accept crypto payments in Telegram bots and web apps: invoices, signed webhooks, payouts, checks and subscriptions. SDKs for Python, Node.js and PHP, the OpenAPI spec, examples and an MCP server.",
+  "excludeFolders": [
+    "sdk/node/test",
+    "sdk/node/tools",
+    "sdk/php/tests",
+    "sdk/php/tools",
+    "sdk/python/tests",
+    "sdk/python/tools"
+  ],
+  "excludeFiles": ["SECURITY.md", "LICENSE"],
+  "rules": [
+    "Send amounts as decimal strings in major units (\"5\" = 5 USDT), never as floats.",
+    "Keep the API token on the server; never put it in a front end, a mobile app or a committed config.",
+    "Write methods are POST with a JSON body; read methods are GET with query parameters.",
+    "Pass client_invoice_id to createInvoice so a retry returns the existing invoice instead of creating a second one.",
+    "Verify the TgPayCrypto-API-Signature header (HMAC-SHA256 of the raw request body) before trusting a webhook, answer 2xx quickly and deduplicate on update_id.",
+    "Build against the testnet first: API base https://testnet.tgpaycrypto.com/pay/api, bot @tgpaycrypto_testnet_bot; testnet and mainnet tokens are separate.",
+    "Prefer the official SDK of the language (pip install tgpaycrypto, npm install tgpaycrypto, composer require tgpaycrypto/merchant-api) over hand-written HTTP calls."
+  ]
+}
