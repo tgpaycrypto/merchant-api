@@ -121,9 +121,26 @@ api.request("POST", "someNewMethod", {"asset": "USDT"})
 ## Development
 
 ```bash
-python tools/gen_methods.py     # after openapi.json changes
+python tools/check_spec.py            # live spec vs the copy in this repository vs the SDK
+python tools/check_spec.py --update   # take the live spec and regenerate the methods
 pytest
 ```
+
+`check_spec.py` exits 1 only when a method or an argument was added, removed
+or became required — the moment a new version is due (bump
+`src/tgpaycrypto/_version.py`). Reworded descriptions are reported and do not
+fail it; `--strict` makes them fail too. The methods are never written by
+hand: `tools/gen_methods.py` builds them from `openapi.json`, and a test fails
+when the generated file is stale.
+
+## When the API changes
+
+- A new field in an answer needs nothing: results are returned as they came.
+- A new method works at once through `api.request(...)` and gets its own
+  wrapper in the next version.
+- A new optional argument needs the next version; older code keeps working.
+- A removed or newly required argument is a breaking change of the API
+  itself; the version that follows it is a new major version.
 
 MIT. The TgPay Crypto service itself is governed by its
 [terms](https://tgpaycrypto.com/en/terms/).
