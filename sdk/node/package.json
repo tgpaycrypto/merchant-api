@@ -1,0 +1,63 @@
+{
+  "name": "tgpaycrypto",
+  "version": "0.1.0",
+  "description": "Node.js client for the TgPay Crypto Merchant API: crypto invoices, payouts, checks, subscriptions and signed webhooks in Telegram",
+  "keywords": [
+    "telegram",
+    "crypto",
+    "payments",
+    "usdt",
+    "invoice",
+    "webhook",
+    "merchant-api",
+    "bot"
+  ],
+  "license": "MIT",
+  "author": "TgPay Crypto <team@tgpaycrypto.com>",
+  "homepage": "https://tgpaycrypto.com/en/api/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tgpaycrypto/merchant-api.git",
+    "directory": "sdk/node"
+  },
+  "bugs": {
+    "url": "https://github.com/tgpaycrypto/merchant-api/issues"
+  },
+  "type": "module",
+  "main": "./dist/cjs/index.js",
+  "module": "./dist/esm/index.js",
+  "types": "./dist/cjs/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/esm/index.d.ts",
+        "default": "./dist/esm/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/index.d.ts",
+        "default": "./dist/cjs/index.js"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "gen": "node tools/gen.mjs",
+    "build": "node tools/build.mjs",
+    "test": "node tools/build.mjs && node --test test/*.test.mjs",
+    "check-spec": "node tools/check-spec.mjs",
+    "prepublishOnly": "node tools/gen.mjs --check && node tools/build.mjs && node --test test/*.test.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^18.19.0",
+    "typescript": "^5.6.0"
+  }
+}
