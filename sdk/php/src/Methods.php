@@ -79,7 +79,7 @@ abstract class Methods
      * @param 'crypto'|'fiat'|null $currency_type
      * @param string|null $asset Required in crypto mode; non-empty asset is rejected in fiat mode.
      * @param string|null $fiat Fiat mode: the fiat currency the invoice is priced in (is_fiat rows of getCurrencies).
-     * @param string|list<string>|null $accepted_assets Fiat mode: comma-separated asset codes or a JSON array. Omitted, null or empty list means all enabled assets.
+     * @param string|list<string>|null $accepted_assets Fiat mode: the assets the app keeps, as comma-separated codes or a JSON array. A payment in any other asset is converted into the first of them, unless swap_to or the Receive in setting applies. The payer can use any supported asset regardless. Omitted, null or empty list means all enabled assets.
      * @param string|null $amount Required unless open_amount. Crypto mode: in asset units; fiat mode: in fiat units, max 2 decimal places.
      * @param bool|null $open_amount Crypto mode only: no fixed amount — the payer enters it at pay time. Mutually exclusive with amount.
      * @param string|null $description Shown to the payer.
@@ -87,7 +87,7 @@ abstract class Methods
      * @param string|null $payload Opaque merchant data echoed back in the invoice object and webhook.
      * @param 'viewItem'|'openChannel'|'openBot'|'callback'|null $paid_btn_name Post-payment CTA button.
      * @param string|null $paid_btn_url Required with paid_btn_name; must begin with lowercase http:// or https://. Without paid_btn_name it is ignored.
-     * @param string|null $swap_to Auto-swap the received amount to this asset after payment, on a best-effort basis: if pricing, tradability or capacity is unavailable, the conversion is skipped and the paid asset is kept.
+     * @param string|null $swap_to Convert what this invoice brings into this asset, at the market rate with no exchange fee. Takes priority over the app's Receive in setting. If the conversion cannot run at payment time, it is retried until it runs.
      * @param int|string|null $expires_in Seconds until expiry, at most 31 days. Omitted, null or zero uses the default lifetime. Read expiration_date in the response for the actual deadline; null means no deadline.
      * @param int|string|null $rate_lock_seconds Fiat mode: positive value requests a rate lock, clamped to the platform window (minimum requested window 60 s). Zero/omitted/null disables the lock; expired locks revert to fresh rates.
      * @param string|null $success_url A Return button after payment — the short form of the paid button (sets paid_btn_name to callback). Exclusive with paid_btn_name / paid_btn_url.
@@ -212,7 +212,7 @@ abstract class Methods
      * The invoice's payment address in one network.
      *
      * @param int|string $invoice_id Integer or integer string; parsed value must be within 1..9223372036854775807.
-     * @param string $asset The asset the payer sends (case-insensitive). A crypto invoice accepts its own asset and other supported assets; a fiat invoice its accepted_assets; the owner's list narrows both.
+     * @param string $asset The asset the payer sends (case-insensitive). Any supported asset, whatever the invoice is priced in.
      * @param string $network The network code of that asset (case-insensitive).
      * @return array<string, mixed> InvoiceAddress
      */

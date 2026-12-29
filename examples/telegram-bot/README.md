@@ -9,7 +9,7 @@ What happens on `/buy`:
 1. The bot asks Telegram whether the account is already in the channel and looks for its paid
    order. Access that is already sold is never billed a second time.
 2. Otherwise it creates an invoice priced in US dollars (`currency_type: "fiat"`). The payer picks
-   any asset their wallet holds; `swap_to: "USDT"` credits the app balance in USDT whatever was paid.
+   any supported asset; `swap_to: "USDT"` credits the app balance in USDT whatever was paid.
 3. The `invoice_paid` webhook arrives. The bot verifies the signature over the raw body, drops a
    repeated `update_id`, checks that the invoice is paid and priced as the order was, and marks the
    order paid — the update id and the status change in one transaction.
@@ -62,7 +62,7 @@ test a purchase on an account that is already in the channel.
 Set `TGPAY_API=https://app.tgpaycrypto.com/pay/api` and use a token and a signing secret of an app
 created in [@tgpaycryptobot](https://t.me/tgpaycryptobot). Nothing else changes.
 
-Fees are taken from what the app receives, never from the payer: a share of each paid invoice, and
-the exchange spread when `swap_to` converts the payment. The current figures are in the app under
+A share of each paid invoice is taken from what the app receives, never from the payer. The
+conversion into `swap_to` is free: market rate, no exchange fee. The current figures are in the app under
 **Merchant API → your app → Accepting payments** and in the
 [documentation](https://docs.tgpaycrypto.com/).

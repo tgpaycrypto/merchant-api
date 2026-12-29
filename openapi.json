@@ -287,7 +287,7 @@
         ],
         "operationId": "createInvoice",
         "summary": "Create an invoice",
-        "description": "Scope: `invoices`. Rate limit: 60/min per app.\n\nCrypto mode (default) fixes `asset`; fiat mode fixes `fiat` and the\npayer picks one of `accepted_assets` at pay time. Invoices are paid\nfrom the payer's TgPay Crypto wallet balance, or — when the owner has\nturned on payment by a transfer to an address — by a transfer to the\ninvoice's own address (see getInvoiceAddress). Confirm the invoice is\n`paid` before fulfilling the order. The platform fee comes out of the\nmerchant's share and is reported in `fee_amount`.\n\n`client_invoice_id` makes creation retry-safe: a call repeating an id\nalready used by the app returns that existing invoice in its current\nstate (other parameters are not compared). `max_payments` > 1 makes\nthe invoice a reusable link: each payment becomes its own invoice with\n`parent_invoice_id`, and the link counts `payments_count`.\n\nFiat invoices convert at the fresh pay-time rate rounded up in the\nmerchant's favor — unless an active `rate_lock_seconds` lock applies.\nIf no fresh rate is available, payment fails on the payer's side; the\nmerchant is never paid at a stale rate.\n\nSpecific errors:\n\n| HTTP | `error.name` | when |\n|---|---|---|\n| 400 | `invalid_currency` | missing asset in crypto mode; fiat mode without fiat or with non-empty asset; open_amount on a fiat invoice |\n| 400 | `invalid_amount` | missing/unparsable/non-positive amount; `amount`+`open_amount` together; fiat amount not an exact number of cents or > 10^13 |\n| 400 | `unknown_asset` | unknown/disabled `asset`, `swap_to`, or `accepted_assets` entry |\n| 400 | `unsupported_fiat` | `fiat` not supported |\n| 400 | `paid_btn_url_required` | `paid_btn_name` set without a valid http(s) `paid_btn_url` |\n| 400 | `rate_lock_fiat_only` | positive `rate_lock_seconds` on a crypto-priced invoice |\n| 409 | `ratelock_disabled` | rate-lock currently unavailable platform-side |\n| 409 | `rate_unavailable` | no fresh rate for an accepted asset — retry |\n| 400 | `invalid_request` | malformed parameters, including a `webhook_url` that is not a public HTTPS URL, a non-http(s) `success_url` / `cancel_url`, `success_url` together with `paid_btn_*`, an unknown or null key in `customer`, `max_payments` outside 1..1000000 |\n\nCrypto mode ignores fiat and accepted_assets. A positive rate lock is\nfiat-only; zero disables it. A lapsed lock reverts to fresh pay-time rates.\nCreation has no spend_id replay protection. Optional payer-facing text\nmay be withheld on the payment screen while under review.\n",
+        "description": "Scope: `invoices`. Rate limit: 60/min per app.\n\nCrypto mode (default) fixes `asset`; fiat mode fixes `fiat`. The\npayer can pay any invoice in any supported asset; what the app keeps is\nset by `swap_to`, the app's Receive in setting or `accepted_assets`,\nand the payment is converted into it at the market rate with no\nexchange fee. Invoices are paid\nfrom the payer's TgPay Crypto wallet balance, or — when the owner has\nturned on payment by a transfer to an address — by a transfer to the\ninvoice's own address (see getInvoiceAddress). Confirm the invoice is\n`paid` before fulfilling the order. The platform fee comes out of the\nmerchant's share and is reported in `fee_amount`.\n\n`client_invoice_id` makes creation retry-safe: a call repeating an id\nalready used by the app returns that existing invoice in its current\nstate (other parameters are not compared). `max_payments` > 1 makes\nthe invoice a reusable link: each payment becomes its own invoice with\n`parent_invoice_id`, and the link counts `payments_count`.\n\nFiat invoices convert at the fresh pay-time rate rounded up in the\nmerchant's favor — unless an active `rate_lock_seconds` lock applies.\nIf no fresh rate is available, payment fails on the payer's side; the\nmerchant is never paid at a stale rate.\n\nSpecific errors:\n\n| HTTP | `error.name` | when |\n|---|---|---|\n| 400 | `invalid_currency` | missing asset in crypto mode; fiat mode without fiat or with non-empty asset; open_amount on a fiat invoice |\n| 400 | `invalid_amount` | missing/unparsable/non-positive amount; `amount`+`open_amount` together; fiat amount not an exact number of cents or > 10^13 |\n| 400 | `unknown_asset` | unknown/disabled `asset`, `swap_to`, or `accepted_assets` entry |\n| 400 | `unsupported_fiat` | `fiat` not supported |\n| 400 | `paid_btn_url_required` | `paid_btn_name` set without a valid http(s) `paid_btn_url` |\n| 400 | `rate_lock_fiat_only` | positive `rate_lock_seconds` on a crypto-priced invoice |\n| 409 | `ratelock_disabled` | rate-lock currently unavailable platform-side |\n| 409 | `rate_unavailable` | no fresh rate for an asset in `accepted_assets` — retry |\n| 400 | `invalid_request` | malformed parameters, including a `webhook_url` that is not a public HTTPS URL, a non-http(s) `success_url` / `cancel_url`, `success_url` together with `paid_btn_*`, an unknown or null key in `customer`, `max_payments` outside 1..1000000 |\n\nCrypto mode ignores fiat and accepted_assets. A positive rate lock is\nfiat-only; zero disables it. A lapsed lock reverts to fresh pay-time rates.\nCreation has no spend_id replay protection. Optional payer-facing text\nmay be withheld on the payment screen while under review.\n",
         "requestBody": {
           "required": false,
           "content": {
@@ -821,7 +821,7 @@
         ],
         "operationId": "getInvoiceAddress",
         "summary": "The invoice's payment address in one network",
-        "description": "Scope: `invoices`. Rate limit: 60/min per app.\n\nReturns the invoice's own payment address for the merchant's own\ncheckout, while payment by a transfer to an address is on for the\napp. The payment window starts with the first call; a repeat call for\nthe same asset inside the window returns the same address, amount and\n`expires_at` and never extends the window. An invoice has one address\nper network; a call for another asset in the same network returns the\nsame address with a new amount, and only the latest amount and asset\ncount. A crypto invoice paid in its own asset uses its amount; any\nother case is converted when the address is issued, rounded up.\n\nSpecific errors:\n\n| HTTP | `error.name` | when |\n|---|---|---|\n| 400 | `invalid_request` | missing `invoice_id`, `asset` or `network` |\n| 404 | `invoice_not_found` | unknown id / another app's invoice |\n| 400 / 404 | `unknown_asset` / `unknown_network` | unknown asset or network |\n| 409 | `checkout_disabled` | payment by address is off for the app |\n| 409 | `invoice_already_paid` / `invoice_expired` | the invoice can no longer be paid |\n| 400 | `asset_not_accepted` | the invoice can't be paid in this asset and network, or it is an open-amount invoice |\n| 409 | `rate_unavailable` | no fresh rate to convert the amount — retry |\n| 409 | `below_min_deposit` | the amount is under the network's minimum |\n| 409 | `too_many_networks` | addresses are already issued in other networks |\n| 409 | `checkout_busy` | too many of the app's invoices wait for a transfer — retry later |\n| 503 | `checkout_unavailable` | no address can be issued in this network right now |\n",
+        "description": "Scope: `invoices`. Rate limit: 60/min per app.\n\nReturns the invoice's own payment address for the merchant's own\ncheckout, while payment by a transfer to an address is on for the\napp. The payment window starts with the first call; a repeat call for\nthe same asset inside the window returns the same address, amount and\n`expires_at` and never extends the window. An invoice has one address\nper network; a call for another asset in the same network returns the\nsame address with a new amount, and only the latest amount and asset\ncount. A crypto invoice paid in its own asset uses its amount; any\nother case is converted when the address is issued, rounded up.\n\nSpecific errors:\n\n| HTTP | `error.name` | when |\n|---|---|---|\n| 400 | `invalid_request` | missing `invoice_id`, `asset` or `network` |\n| 404 | `invoice_not_found` | unknown id / another app's invoice |\n| 400 / 404 | `unknown_asset` / `unknown_network` | unknown asset or network |\n| 409 | `checkout_disabled` | payment by address is off for the app |\n| 409 | `invoice_already_paid` / `invoice_expired` | the invoice can no longer be paid |\n| 400 | `asset_not_accepted` | the invoice can't be paid in this asset and network, or it is an open-amount invoice |\n| 409 | `rate_unavailable` | no fresh rate to convert the amount — retry |\n| 409 | `below_min_deposit` | the amount is under the network's minimum |\n| 409 | `below_min_fee` | the amount is not above the minimum fee of this method — the invoice can be paid only from a wallet |\n| 409 | `too_many_networks` | addresses are already issued in other networks |\n| 409 | `checkout_busy` | too many of the app's invoices wait for a transfer — retry later |\n| 503 | `checkout_unavailable` | no address can be issued in this network right now |\n",
         "requestBody": {
           "required": false,
           "content": {
@@ -1841,7 +1841,7 @@
         ],
         "operationId": "withdraw",
         "summary": "Withdraw the app balance to an external address",
-        "description": "Scope: `withdraw` — only a restricted token that holds it; the primary\ntoken never has it (`403 scope_required`). Rate limit: 30/min per app.\nShared outgoing-funds restrictions and the daily payout ceiling apply;\nthe payout mode does not.\n\nAvailable only when the owner has turned on withdrawals through the\nAPI for the app (which requires a daily payout limit); otherwise\n`403 withdraw_disabled`. Two optional owner safeguards: saved\naddresses only (pass `address_id`, see getWithdrawAddresses) and an\nIP allowlist (`403 ip_not_allowed`). The network fee is charged on top\nof the amount from the app balance; the amount must reach the\nnetwork's minimum (getWithdrawFees). The owner's own withdrawal rules\napply too: withdrawal limits, address screening and the owner's\nsaved-addresses mode.\n\nA new withdrawal returns `status: processing` with amount + fee on\nhold. The final state arrives as `transfer_completed` (confirmed) or\n`transfer_returned` (failed — amount and fee back on the app balance),\nor poll getWithdrawals. spend_id shares the transfer namespace; a retry\nreplays the original response.\n\nSpecific errors: `403 withdraw_disabled`, `403 ip_not_allowed`,\n`400 invalid_request` (missing parameter, both or neither of\n`address_id` / `address`, `memo` with `address_id`),\n`403 address_not_saved` (unknown `address_id`, or `address` under\nsaved-addresses-only), `409 address_pending` (saved address not usable\nyet), `400 memo_unsupported`, `400 unknown_asset`, `404 unknown_network`,\n`400 invalid_address`, `400 network_required`, `400 invalid_amount`,\n`400 below_minimum`, `409 over_per_tx_limit` / `over_daily_limit`,\n`409 over_unverified_daily_limit`, `409 insufficient_funds` (amount +\nfee exceed the app balance), `403 address_not_allowlisted` /\n`allowlist_pending`, `403 address_blocked` (screening),\n`403 funds_under_review`, `403 pin_pending`, `403 daily_cap_exceeded`,\n`503 withdrawals_paused` / `screening_unavailable` /\n`withdraw_fee_unavailable` (retry later),\n`409 idempotency_conflict` / `idempotency_in_progress`.\n",
+        "description": "Scope: `withdraw` — only a restricted token that holds it; the primary\ntoken never has it (`403 scope_required`). Rate limit: 30/min per app.\nShared outgoing-funds restrictions and the daily payout ceiling apply;\nthe payout mode does not.\n\nAvailable only when the owner has turned on withdrawals through the\nAPI for the app (which requires a daily payout limit); otherwise\n`403 withdraw_disabled`. Two optional owner safeguards: saved\naddresses only (pass `address_id`, see getWithdrawAddresses) and an\nIP allowlist (`403 ip_not_allowed`). The network fee is charged on top\nof the amount from the app balance; the amount must reach the\nnetwork's minimum (getWithdrawFees). The owner's own withdrawal rules\napply too: withdrawal limits and address screening.\n\nA new withdrawal returns `status: processing` with amount + fee on\nhold. The final state arrives as `transfer_completed` (confirmed) or\n`transfer_returned` (failed — amount and fee back on the app balance),\nor poll getWithdrawals. spend_id shares the transfer namespace; a retry\nreplays the original response.\n\nSpecific errors: `403 withdraw_disabled`, `403 ip_not_allowed`,\n`400 invalid_request` (missing parameter, both or neither of\n`address_id` / `address`, `memo` with `address_id`),\n`403 address_not_saved` (unknown `address_id`, or `address` under\nsaved-addresses-only), `409 address_pending` (saved address not usable\nyet), `400 memo_unsupported`, `400 unknown_asset`, `404 unknown_network`,\n`400 invalid_address`, `400 network_required`, `400 invalid_amount`,\n`400 below_minimum`, `409 over_per_tx_limit` / `over_daily_limit`,\n`409 insufficient_funds` (amount + fee exceed the app balance),\n`403 address_blocked` (screening),\n`403 funds_under_review`, `403 daily_cap_exceeded`,\n`503 withdrawals_paused` / `screening_unavailable` /\n`withdraw_fee_unavailable` (retry later),\n`409 idempotency_conflict` / `idempotency_in_progress`.\n",
         "requestBody": {
           "required": false,
           "content": {
@@ -2148,7 +2148,7 @@
         ],
         "operationId": "getWithdrawAddresses",
         "summary": "Saved withdrawal addresses",
-        "description": "Scope: `read`. Oldest first.\n\nThe app's saved withdrawal addresses, where a server reads the\n`address_id` to pass to withdraw. Read-only: addresses are added and\nremoved in the app only, with the owner's PIN or biometrics.\n",
+        "description": "Scope: `read`. Oldest first.\n\nThe app's saved withdrawal addresses, where a server reads the\n`address_id` to pass to withdraw. Read-only: addresses are added and\nremoved in the app only, with the owner's PIN or biometrics if the\naccount has a PIN.\n",
         "responses": {
           "200": {
             "description": "OK",
@@ -4375,7 +4375,7 @@
           "accepted_assets": {
             "anyOf": [
               {
-                "description": "Fiat mode: comma-separated asset codes or a JSON array. Omitted, null or empty list means all enabled assets.",
+                "description": "Fiat mode: the assets the app keeps, as comma-separated codes or a JSON array. A payment in any other asset is converted into the first of them, unless swap_to or the Receive in setting applies. The payer can use any supported asset regardless. Omitted, null or empty list means all enabled assets.",
                 "oneOf": [
                   {
                     "type": "string",
@@ -4470,7 +4470,7 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/BooleanInput",
-                "default": true
+                "default": false
               },
               {
                 "type": "null"
@@ -4510,7 +4510,7 @@
             "anyOf": [
               {
                 "type": "string",
-                "description": "Auto-swap the received amount to this asset after payment, on a best-effort basis: if pricing, tradability or capacity is unavailable, the conversion is skipped and the paid asset is kept.",
+                "description": "Convert what this invoice brings into this asset, at the market rate with no exchange fee. Takes priority over the app's Receive in setting. If the conversion cannot run at payment time, it is retried until it runs.",
                 "maxLength": 16
               },
               {
@@ -4822,7 +4822,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Fiat invoices: the assets the payer may pay with; null for crypto invoices."
+            "description": "Fiat invoices: the assets the app keeps; it does not limit what the payer may pay with. Null for crypto invoices."
           },
           "amount": {
             "type": [
@@ -6116,6 +6116,18 @@
           "paid_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "swapped_to": {
+            "type": "string",
+            "description": "The asset the charge was converted into (the app's Receive in setting). Present only when it was converted."
+          },
+          "swapped_amount": {
+            "type": "string",
+            "description": "The amount credited after the conversion, in swapped_to. Present only when the charge was converted."
+          },
+          "swapped_rate": {
+            "type": "string",
+            "description": "The conversion rate. Present only when the charge was converted."
           }
         },
         "required": [
@@ -6798,6 +6810,27 @@
           },
           "tx_hash": {
             "type": "string"
+          },
+          "swapped_to": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The asset the credited money was converted into; null when it was not converted."
+          },
+          "swapped_amount": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The amount credited after the conversion, in swapped_to."
+          },
+          "swapped_rate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The conversion rate; null when the money was not converted."
           }
         },
         "required": [
@@ -6807,7 +6840,10 @@
           "fee_amount",
           "usd_amount",
           "from_address",
-          "tx_hash"
+          "tx_hash",
+          "swapped_to",
+          "swapped_amount",
+          "swapped_rate"
         ]
       },
       "GetInvoiceAddressRequest": {
@@ -6825,7 +6861,7 @@
             "type": "string",
             "minLength": 2,
             "maxLength": 16,
-            "description": "The asset the payer sends (case-insensitive). A crypto invoice accepts its own asset and other supported assets; a fiat invoice its accepted_assets; the owner's list narrows both."
+            "description": "The asset the payer sends (case-insensitive). Any supported asset, whatever the invoice is priced in."
           },
           "network": {
             "type": "string",

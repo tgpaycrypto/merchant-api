@@ -127,7 +127,7 @@ export type Invoice = {
   /** Crypto invoice: the fixed asset. Fiat invoice: always null here (see paid_asset). */
   asset: string | null;
   fiat: string | null;
-  /** Fiat invoices: the assets the payer may pay with; null for crypto invoices. */
+  /** Fiat invoices: the assets the app keeps; it does not limit what the payer may pay with. Null for crypto invoices. */
   accepted_assets: string[] | null;
   /** Face amount: fiat units for fiat invoices, crypto units otherwise. Null for an unpaid open-amount invoice. */
   amount: string | null;
@@ -372,6 +372,12 @@ export type SubscriptionCharge = {
   amount: Amount;
   fee: Amount;
   paid_at: string;
+  /** The asset the charge was converted into (the app's Receive in setting). Present only when it was converted. */
+  swapped_to?: string;
+  /** The amount credited after the conversion, in swapped_to. Present only when the charge was converted. */
+  swapped_amount?: string;
+  /** The conversion rate. Present only when the charge was converted. */
+  swapped_rate?: string;
   [key: string]: unknown;
 };
 
@@ -529,12 +535,18 @@ export type InvoiceLatePayment = {
   usd_amount: string | null;
   from_address: string | null;
   tx_hash: string;
+  /** The asset the credited money was converted into; null when it was not converted. */
+  swapped_to: string | null;
+  /** The amount credited after the conversion, in swapped_to. */
+  swapped_amount: string | null;
+  /** The conversion rate; null when the money was not converted. */
+  swapped_rate: string | null;
   [key: string]: unknown;
 };
 
 export type GetInvoiceAddressRequest = {
   invoice_id: PositiveIdInput;
-  /** The asset the payer sends (case-insensitive). A crypto invoice accepts its own asset and other supported assets; a fiat invoice its accepted_assets; the owner's list narrows both. */
+  /** The asset the payer sends (case-insensitive). Any supported asset, whatever the invoice is priced in. */
   asset: string;
   /** The network code of that asset (case-insensitive). */
   network: string;

@@ -92,7 +92,7 @@ export interface DeleteInvoiceParams {
 /** Arguments of getInvoiceAddress. */
 export interface GetInvoiceAddressParams {
   invoice_id: PositiveIdInput;
-  /** The asset the payer sends (case-insensitive). A crypto invoice accepts its own asset and other supported assets; a fiat invoice its accepted_assets; the owner's list narrows both. */
+  /** The asset the payer sends (case-insensitive). Any supported asset, whatever the invoice is priced in. */
   asset: string;
   /** The network code of that asset (case-insensitive). */
   network: string;
