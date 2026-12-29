@@ -20,7 +20,7 @@ use TgPayCrypto\Exception\UnexpectedResponseException;
  */
 class Client extends Methods
 {
-    public const VERSION = '0.1.0';
+    public const VERSION = '0.1.1';
     public const PRODUCTION_URL = 'https://app.tgpaycrypto.com/pay/api';
     public const TESTNET_URL = 'https://testnet.tgpaycrypto.com/pay/api';
     public const TOKEN_HEADER = 'TgPayCrypto-API-Token';

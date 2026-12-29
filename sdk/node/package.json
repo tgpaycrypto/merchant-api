@@ -1,6 +1,6 @@
 {
   "name": "tgpaycrypto",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Node.js client for the TgPay Crypto Merchant API: crypto invoices, payouts, checks, subscriptions and signed webhooks in Telegram",
   "keywords": [
     "telegram",
