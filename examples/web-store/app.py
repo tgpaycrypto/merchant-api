@@ -24,7 +24,7 @@ import time
 import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
-from decimal import Decimal, InvalidOperation
+from decimal import ROUND_DOWN, Decimal, InvalidOperation
 from pathlib import Path
 
 from aiohttp import ClientSession, ClientTimeout, web
@@ -53,6 +53,9 @@ ORDERS_PER_HOUR = 20        # per visitor IP; createInvoice allows 60 a minute p
 RECHECK_AFTER = 8           # seconds between API reads of one unpaid order, while it is fresh
 RECHECK_LATER = 30          # the same once the order is a few minutes old
 FRESH_FOR = 180             # seconds an order counts as fresh
+DASH_TTL = 15               # seconds the dashboard's reads are shared by every visitor
+DASH_ROWS = 8               # invoices on the dashboard
+DASH_DAYS = 7               # the window of its sales figures
 
 # Prices are decimal STRINGS: the API refuses a JSON number for money.
 PRODUCTS = {
@@ -99,24 +102,21 @@ TEXTS = {
         "pizza_sub": "30 cm, delivered hot",
         "buy": "Buy for ${price}",
         "busy": "Creating the invoice…",
-        "code_caption": "The request the shop's server will send",
-        "code_note": "The token stays on the server: the browser never sees it.",
+        "code_caption": "How the shop issues this invoice",
         "how_title": "How it works",
         "how_h2": "From a click to a paid order",
-        "how_aside": "The same four steps the order page shows live, with the real requests and answers.",
+        "how_aside": "The order page shows the same four steps live.",
         "how_1_t": "The shop creates an invoice",
-        "how_1": "The shop's server creates an invoice in dollars with `createInvoice`; `payment_methods` sets "
-                 "how it can be paid.",
+        "how_1": "The shop sets the price in dollars and chooses how the invoice can be paid.",
         "how_2_t": "The buyer opens the pay page",
         "how_2": "The buyer pays from a TgPay Crypto wallet in Telegram or by a transfer to the invoice's "
                  "address on a web page.",
         "how_3_t": "Pays in any cryptocurrency",
         "how_3": "The buyer pays in any cryptocurrency the invoice accepts.",
-        "how_4_t": "The shop gets a webhook",
-        "how_4": "TgPay Crypto sends the shop a signed webhook, and the order is paid.",
+        "how_4_t": "The shop learns of the payment",
+        "how_4": "TgPay Crypto tells the shop at once, and the shop delivers the order.",
         "cta_h": "Take crypto in your own shop",
-        "cta_p": "Create an app in @tgpaycrypto_testnet_bot, get a token and issue your first invoice on the "
-                 "test network.",
+        "cta_p": "Create an app in @tgpaycrypto_testnet_bot and issue your first invoice on the test network.",
         "foot_about": "A sample shop on the TgPay Crypto Merchant API. Test network: no real money moves.",
         "foot_dev": "Developers",
         "test_bot": "Test bot",
@@ -138,15 +138,15 @@ TEXTS = {
         "back": "Back to the shop",
         "again": "Buy something else",
         "step_create": "The shop creates the invoice",
-        "step_create_sub": "`POST {api}/createInvoice` with the app's token in the `TgPayCrypto-API-Token` header.",
+        "step_create_sub": "The price is in dollars; the buyer picks the cryptocurrency.",
         "step_pay": "The buyer pays on the TgPay Crypto pay page",
         "step_pay_wait": "Waiting: open the pay page and pay.",
         "step_pay_done": "Paid at {when} UTC.",
-        "step_hook": "TgPay Crypto sends the webhook",
+        "step_hook": "TgPay Crypto tells the shop about the payment",
         "step_hook_wait": "Comes right after the payment.",
-        "step_hook_ok": "Signature valid: HMAC-SHA-256 of the raw body, keyed with SHA-256 of the app's secret.",
-        "step_hook_api": "The shop saw the payment first through `getInvoices`; the webhook usually follows "
-                         "within half a minute and will appear here.",
+        "step_hook_ok": "Checked: the notice did come from TgPay Crypto.",
+        "step_hook_api": "The shop has already seen the payment. The notice usually follows within half a "
+                         "minute and will appear here.",
         "step_done": "The shop delivers the order",
         "step_done_sub": "Only a paid invoice with the shop's own price and order id is accepted.",
         "delivered": "Done: the order is delivered.",
@@ -156,6 +156,56 @@ TEXTS = {
         "not_found": "No such order.",
         "limit": "Too many orders from your network. Try again in an hour.",
         "failed": "The invoice could not be created. Try again in a minute.",
+        "dash": "Merchant dashboard",
+        "dash_h1": "The merchant's dashboard",
+        "dash_lead": "What a seller sees in the TgPay Crypto app, and the figures of this shop as they are "
+                     "right now.",
+        "app_title": "In the app",
+        "app_h2": "Every app gets these screens",
+        "app_aside": "They open in TgPay Crypto, in the Merchant API section, for each app you create. The "
+                     "pictures show sample data.",
+        "app_1": "The app",
+        "app_1_sub": "The balance, payouts and the payment settings.",
+        "app_2": "Statistics",
+        "app_2_sub": "Revenue by day, the average sale and the conversion of invoices.",
+        "app_3": "Sales",
+        "app_3_sub": "Sales and revenue for every day of the period.",
+        "app_4": "Buyers",
+        "app_4_sub": "Who pays, and how much each customer has brought.",
+        "app_open": "Open in the test bot",
+        "live_title": "Live",
+        "live_h2": "This shop right now",
+        "live_aside": "The balance, the sales and the latest invoices of this demo shop. Buy something and "
+                      "your order appears here.",
+        "dash_balance": "Balance",
+        "dash_balance_sub": "Ready to withdraw or exchange.",
+        "dash_volume": "Sales in {days} days",
+        "dash_volume_sub": "In US dollars, at current prices.",
+        "dash_paid": "Paid invoices",
+        "dash_paid_sub": "Out of {created} created in {days} days.",
+        "dash_conv": "Conversion",
+        "dash_conv_sub": "Paid invoices out of created ones.",
+        "dash_invoices": "Recent invoices",
+        "dash_col_id": "Invoice",
+        "dash_col_item": "Item",
+        "dash_col_price": "Price",
+        "dash_col_status": "Status",
+        "dash_col_paid": "Paid in",
+        "dash_col_credited": "Credited",
+        "dash_col_when": "Created, UTC",
+        "dash_yours": "Your order",
+        "dash_empty": "No invoices yet. Buy something in the shop and come back.",
+        "dash_st_active": "Waiting for payment",
+        "dash_st_paid": "Paid",
+        "dash_st_expired": "Expired",
+        "dash_live": "The numbers update by themselves",
+        "dash_cta_p": "Create an app in the test bot and see your own dashboard on the test network.",
+        "dash_code": "For developers",
+        "dash_code_h2": "The same figures in code",
+        "dash_code_aside": "Everything above comes to the shop from the Merchant API.",
+        "dash_part": "Some fields are left out.",
+        "dash_failed": "The dashboard could not be loaded. Try again in a minute.",
+        "to_dash": "See it in the merchant dashboard",
     },
     "ru": {
         "code": "ru",
@@ -186,24 +236,21 @@ TEXTS = {
         "pizza_sub": "30 см, привезём горячей",
         "buy": "Купить за ${price}",
         "busy": "Выставляем счёт…",
-        "code_caption": "Запрос, который отправит сервер магазина",
-        "code_note": "Токен остаётся на сервере: в браузер он не попадает.",
+        "code_caption": "Так магазин выставит этот счёт",
         "how_title": "Как это работает",
         "how_h2": "От клика до оплаченного заказа",
-        "how_aside": "Те же четыре шага страница заказа показывает вживую, с настоящими запросами и ответами.",
+        "how_aside": "Те же четыре шага страница заказа показывает вживую.",
         "how_1_t": "Магазин выставляет счёт",
-        "how_1": "Сервер магазина выставляет счёт в долларах методом `createInvoice`; `payment_methods` задаёт, "
-                 "как его можно оплатить.",
+        "how_1": "Магазин назначает цену в долларах и выбирает, как счёт можно оплатить.",
         "how_2_t": "Покупатель открывает страницу оплаты",
         "how_2": "Покупатель платит из кошелька TgPay Crypto в Telegram или переводом на адрес счёта на "
                  "веб-странице.",
         "how_3_t": "Платит любой криптовалютой",
         "how_3": "Покупатель платит любой криптовалютой, которую принимает счёт.",
-        "how_4_t": "Магазин получает вебхук",
-        "how_4": "TgPay Crypto отправляет магазину подписанный вебхук, и заказ оплачен.",
+        "how_4_t": "Магазин узнаёт об оплате",
+        "how_4": "TgPay Crypto сразу сообщает магазину об оплате, и магазин выдаёт заказ.",
         "cta_h": "Принимайте криптовалюту в своём магазине",
-        "cta_p": "Создайте приложение в @tgpaycrypto_testnet_bot, получите токен и выставьте первый счёт в "
-                 "тестовой сети.",
+        "cta_p": "Создайте приложение в @tgpaycrypto_testnet_bot и выставьте первый счёт в тестовой сети.",
         "foot_about": "Пример магазина на Merchant API TgPay Crypto. Тестовая сеть: настоящие деньги не нужны.",
         "foot_dev": "Разработчикам",
         "test_bot": "Тестовый бот",
@@ -226,15 +273,15 @@ TEXTS = {
         "back": "Вернуться в магазин",
         "again": "Купить что-нибудь ещё",
         "step_create": "Магазин выставляет счёт",
-        "step_create_sub": "`POST {api}/createInvoice` с токеном приложения в заголовке `TgPayCrypto-API-Token`.",
+        "step_create_sub": "Цена указана в долларах, криптовалюту выбирает покупатель.",
         "step_pay": "Покупатель платит на странице TgPay Crypto",
         "step_pay_wait": "Ждём: откройте страницу оплаты и оплатите.",
         "step_pay_done": "Оплачено {when} UTC.",
-        "step_hook": "TgPay Crypto отправляет вебхук",
+        "step_hook": "TgPay Crypto сообщает магазину об оплате",
         "step_hook_wait": "Придёт сразу после оплаты.",
-        "step_hook_ok": "Подпись верна: HMAC-SHA-256 от тела запроса как есть, ключ — SHA-256 от секрета приложения.",
-        "step_hook_api": "Магазин первым увидел оплату через `getInvoices`; вебхук обычно приходит в течение "
-                         "полуминуты и появится здесь.",
+        "step_hook_ok": "Проверено: уведомление пришло от TgPay Crypto.",
+        "step_hook_api": "Магазин уже увидел оплату. Уведомление обычно приходит в течение полуминуты и "
+                         "появится здесь.",
         "step_done": "Магазин выдаёт заказ",
         "step_done_sub": "Принимается только оплаченный счёт с ценой и номером заказа этого магазина.",
         "delivered": "Готово: заказ выдан.",
@@ -244,6 +291,55 @@ TEXTS = {
         "not_found": "Такого заказа нет.",
         "limit": "Слишком много заказов из вашей сети. Попробуйте через час.",
         "failed": "Не удалось выставить счёт. Попробуйте через минуту.",
+        "dash": "Кабинет продавца",
+        "dash_h1": "Кабинет продавца",
+        "dash_lead": "Что видит продавец в приложении TgPay Crypto — и цифры этого магазина прямо сейчас.",
+        "app_title": "В приложении",
+        "app_h2": "Эти экраны есть у каждого приложения",
+        "app_aside": "Они открываются в TgPay Crypto, в разделе Merchant API, для каждого созданного приложения. "
+                     "На снимках — пример данных.",
+        "app_1": "Приложение",
+        "app_1_sub": "Баланс, выплаты и настройки приёма оплаты.",
+        "app_2": "Статистика",
+        "app_2_sub": "Выручка по дням, средний чек и конверсия счетов.",
+        "app_3": "Продажи",
+        "app_3_sub": "Продажи и выручка за каждый день периода.",
+        "app_4": "Покупатели",
+        "app_4_sub": "Кто платит и сколько принёс каждый покупатель.",
+        "app_open": "Открыть в тестовом боте",
+        "live_title": "Вживую",
+        "live_h2": "Этот магазин сейчас",
+        "live_aside": "Баланс, продажи и последние счета этого демо-магазина. Купите что-нибудь — и ваш заказ "
+                      "появится здесь.",
+        "dash_balance": "Баланс",
+        "dash_balance_sub": "Можно вывести или обменять.",
+        "dash_volume": "Продажи за {days} дней",
+        "dash_volume_sub": "В долларах США по текущему курсу.",
+        "dash_paid": "Оплаченные счета",
+        "dash_paid_sub": "Из {created} выставленных за {days} дней.",
+        "dash_conv": "Конверсия",
+        "dash_conv_sub": "Доля оплаченных счетов из выставленных.",
+        "dash_invoices": "Последние счета",
+        "dash_col_id": "Счёт",
+        "dash_col_item": "Товар",
+        "dash_col_price": "Цена",
+        "dash_col_status": "Статус",
+        "dash_col_paid": "Оплачено",
+        "dash_col_credited": "Зачислено",
+        "dash_col_when": "Выставлен, UTC",
+        "dash_yours": "Ваш заказ",
+        "dash_empty": "Счетов пока нет. Купите что-нибудь в магазине и вернитесь.",
+        "dash_st_active": "Ждёт оплаты",
+        "dash_st_paid": "Оплачен",
+        "dash_st_expired": "Срок истёк",
+        "dash_live": "Цифры обновляются сами",
+        "dash_cta_p": "Создайте приложение в тестовом боте и посмотрите свой кабинет в тестовой сети.",
+        "dash_code": "Разработчику",
+        "dash_code_h2": "Те же цифры в коде",
+        "dash_code_aside": "Всё, что показано выше, магазин получает от Merchant API.",
+        "dash_part": "Часть полей не показана.",
+        "dash_failed": "Не удалось загрузить кабинет. Попробуйте через минуту.",
+        "to_dash": "Посмотреть в кабинете продавца",
     },
 }
 
@@ -522,7 +618,7 @@ def page(t: dict, lang: str, body: str, path: str = "/", title: str = "") -> web
 <body>
 <header class="site-header"><nav class="wrap bar" aria-label="{e(t["nav"])}">
 {brand(t, lang)}
-<div class="nav-links"><a href="/?lang={lang}#how">{e(t["how_title"])}</a>{out(DOCS_URL, e(t["docs"]))}{source}</div>
+<div class="nav-links"><a href="/?lang={lang}#how">{e(t["how_title"])}</a><a href="/dashboard?lang={lang}">{e(t["dash"])}</a>{out(DOCS_URL, e(t["docs"]))}{source}</div>
 <div class="bar-end"><a class="lang-btn" href="{e(path)}?lang={other}" lang="{other}" hreflang="{other}">{e(t["lang_other"])}</a>
 {out(site(lang, "api/"), e(t["api"]), "btn btn-accent header-cta")}</div>
 </nav></header>
@@ -531,7 +627,7 @@ def page(t: dict, lang: str, body: str, path: str = "/", title: str = "") -> web
 <div class="foot">
 <div>{brand(t, lang, 40)}<p class="foot-about">{e(t["foot_about"])}</p></div>
 <div class="foot-col"><span class="mini-label">{e(t["foot_dev"])}</span>
-{out(site(lang, "api/"), e(t["api"]))}{out(DOCS_URL, e(t["docs"]))}{source}{out(TEST_BOT_URL, e(t["test_bot"]))}</div>
+<a href="/dashboard?lang={lang}">{e(t["dash"])}</a>{out(site(lang, "api/"), e(t["api"]))}{out(DOCS_URL, e(t["docs"]))}{source}{out(TEST_BOT_URL, e(t["test_bot"]))}</div>
 <div class="foot-col"><span class="mini-label">TgPay Crypto</span>
 {out(site(lang), "tgpaycrypto.com")}{out(BOT_URL, e(t["bot"]))}</div>
 </div>
@@ -597,7 +693,7 @@ async def index(request: web.Request) -> web.Response:
         json_html(invoice_params("<order id>", first, "both"), live=("amount", "description", "payment_methods")),
         '<div class="code-foot"><div><span class="dot-ok">●</span> invoice_paid '
         '<span class="c-mute">→ POST /tgpay/store-webhook</span></div>'
-        '<div class="c-mute">TgPayCrypto-API-Signature: HMAC-SHA-256 of the raw body</div></div>',
+        '</div>',
     )
     steps = "".join(
         f'<li class="card"><span class="step-n">0{i}</span><h3>{e(t[f"how_{i}_t"])}</h3>'
@@ -610,6 +706,7 @@ async def index(request: web.Request) -> web.Response:
 <p class="eyebrow rise"><span class="dot-live"></span>{e(t["testnet"])}</p>
 <h1 class="display rise rise-2">{e(t["h1"])}</h1>
 <p class="hero-lead rise rise-3">{e(t["lead"])}</p>
+<a class="link-arrow hero-link rise rise-3" href="/dashboard?lang={lang}">{e(t["dash"])}{ARROW}</a>
 </div></section>
 <section class="shop"><div class="wrap">
 <form class="split" method="post" action="/order" data-shop data-busy-label="{e(t["busy"])}">
@@ -629,7 +726,6 @@ async def index(request: web.Request) -> web.Response:
 <aside class="code-side sticky" aria-label="{e(t["code_caption"])}">
 <span class="mini-label">{e(t["code_caption"])}</span>
 {preview}
-<p class="code-note">{e(t["code_note"])}</p>
 </aside>
 </form>
 </div></section>
@@ -758,6 +854,8 @@ def order_html(order: sqlite3.Row, t: dict) -> str:
     elif paid:
         act = (
             f'<p class="done-note">{glyph("check", 20, 2.2)}{e(t["delivered"])}</p>'
+            f'<a class="btn btn-accent btn-block" href="/dashboard?lang={lang}&amp;order={e(order["id"])}">'
+            f'{e(t["to_dash"])}{ARROW}</a>'
             f'<a class="btn btn-ghost btn-block" href="/?lang={lang}">{e(t["again"])}</a>'
         )
     elif status == "expired":
@@ -847,6 +945,218 @@ async def order_state(request: web.Request) -> web.Response:
         order = conn.execute("SELECT * FROM orders WHERE id = ?", (order_id,)).fetchone()
     return web.json_response({"status": order["status"], "hook": bool(order["webhook"]), "html": order_html(order, TEXTS[lang])})
 
+# ------------------------------------------------------------- dashboard
+
+_dash = {"at": 0.0, "data": None}
+_dash_lock = asyncio.Lock()
+
+# What the page shows of an invoice in its code window.
+INVOICE_FIELDS = (
+    "invoice_id", "status", "amount", "fiat", "currency_type", "asset", "paid_asset", "paid_amount",
+    "credited_amount", "credited_asset", "fee_amount", "created_at", "paid_at",
+)
+
+
+async def dash_data() -> dict | None:
+    """The three reads behind the dashboard. Every visitor shares one answer
+    for a few seconds, so the page costs the API the same at any traffic.
+
+    An invoice names its payer (a Telegram id), its public hash and the
+    order id in `payload`: the page draws chosen fields of it and never
+    the answer itself."""
+    async with _dash_lock:
+        if _dash["data"] is not None and time.time() - _dash["at"] < DASH_TTL:
+            return _dash["data"]
+        since = datetime.fromtimestamp(time.time() - DASH_DAYS * 86400, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        try:
+            balance, stats, invoices = await asyncio.gather(
+                tgpay("getBalance", read=True),
+                tgpay("getStats", read=True, start_at=since),
+                tgpay("getInvoices", read=True, count=str(DASH_ROWS)),
+            )
+        except Exception:
+            log.exception("the dashboard's reads failed")
+            return _dash["data"]  # the last good answer, when there is one
+        _dash["at"] = time.time()
+        _dash["data"] = {
+            "balance": balance, "stats": stats, "invoices": invoices.get("items", []), "since": since,
+        }
+        return _dash["data"]
+
+
+def amount(value, places: int = 8) -> str:
+    """A decimal string for reading: thousands grouped, cut (never rounded
+    up) at `places`; two places keep their zero, a longer tail drops it."""
+    try:
+        number = Decimal(str(value))
+    except InvalidOperation:
+        return str(value)
+    cut = number.quantize(Decimal(1).scaleb(-places), rounding=ROUND_DOWN)
+    if cut == cut.to_integral_value():
+        return f"{cut.to_integral_value():,}"
+    text = f"{cut:,f}"
+    return text if places == 2 else text.rstrip("0")
+
+
+def item_name(invoice: dict, t: dict) -> str:
+    """The shop writes «<item> · <shop>» into `description`, in English."""
+    name = str(invoice.get("description") or "").split(" · ")[0]
+    key = next((k for k in PRODUCTS if TEXTS["en"][k] == name), None)
+    return t[key] if key else name
+
+
+def stat(label: str, figure: str, sub: str) -> str:
+    """One figure of the dashboard; `figure` is HTML already."""
+    return (
+        f'<li class="stat"><span class="mini-label">{e(label)}</span><p class="stat-fig">{figure}</p>'
+        f'<p class="muted">{e(sub)}</p></li>'
+    )
+
+
+def dash_html(data: dict, t: dict, mine: str = "") -> str:
+    stats = data["stats"]
+    # ---- the figures
+    held = [row for row in data["balance"] if Decimal(str(row.get("available") or "0")) > 0]
+    held.sort(key=lambda row: row["currency_code"] != "USDT")
+    if not held:
+        held = [{"currency_code": "USDT", "available": "0"}]
+    balance = "<br>".join(
+        f'{e(amount(row["available"], 2 if row["currency_code"] in ("USDT", "USDC") else 8))} '
+        f'<small>{e(row["currency_code"])}</small>'
+        for row in held
+    )
+    tiles = (
+        stat(t["dash_balance"], balance, t["dash_balance_sub"])
+        + stat(t["dash_volume"].format(days=DASH_DAYS), f'${e(amount(stats.get("volume", 0), 2))}',
+               t["dash_volume_sub"])
+        + stat(t["dash_paid"], e(stats.get("paid_invoice_count", 0)),
+               t["dash_paid_sub"].format(created=stats.get("created_invoice_count", 0), days=DASH_DAYS))
+        + stat(t["dash_conv"], f'{e(amount(stats.get("conversion", 0), 2))}%', t["dash_conv_sub"])
+    )
+
+    # ---- the invoices
+    rows = ""
+    for invoice in data["invoices"]:
+        status = str(invoice.get("status") or "")
+        look = {"active": "new", "paid": "paid"}.get(status, "expired")
+        mark = {"new": '<i class="pulse"></i>', "paid": glyph("check", 14, 2.6)}.get(look, "")
+        yours = bool(mine) and invoice.get("payload") == mine
+        paid = credited = "—"
+        if status == "paid" and invoice.get("paid_amount"):
+            paid = f'{amount(invoice["paid_amount"])} {invoice.get("paid_asset") or ""}'
+            got = credited_usdt(invoice)
+            credited = f"{amount(got)} USDT" if got else "—"
+        price = f'${amount(invoice.get("amount") or 0, 2)}' if invoice.get("fiat") == "USD" else str(invoice.get("amount"))
+        tag = f'<span class="tag-mine">{e(t["dash_yours"])}</span>' if yours else ""
+        rows += (
+            f'<tr class="{"mine" if yours else ""}">'
+            f'<td class="c-id"><span class="tnum">{e(invoice.get("invoice_id"))}</span>{tag}</td>'
+            f'<td class="c-item">{e(item_name(invoice, t))}</td>'
+            f'<td class="c-price num">{e(price)}</td>'
+            f'<td class="c-status"><span class="status-line st-{look}">{mark}'
+            f'{e(t.get("dash_st_" + status, status))}</span></td>'
+            f'<td class="c-paid num{" none" if paid == "—" else ""}" data-label="{e(t["dash_col_paid"])}">{e(paid)}</td>'
+            f'<td class="c-credited num{" none" if credited == "—" else ""}" '
+            f'data-label="{e(t["dash_col_credited"])}">{e(credited)}</td>'
+            f'<td class="c-when"><span class="tnum">'
+            f'{e(str(invoice.get("created_at") or "")[:16].replace("T", " "))}</span></td></tr>'
+        )
+    if rows:
+        head = "".join(
+            f'<th class="{"num" if key in ("price", "paid", "credited") else ""}" scope="col">'
+            f'{e(t["dash_col_" + key])}</th>'
+            for key in ("id", "item", "price", "status", "paid", "credited", "when")
+        )
+        table = f'<div class="tbl-wrap"><table class="tbl"><thead><tr>{head}</tr></thead><tbody>{rows}</tbody></table></div>'
+    else:
+        table = f'<p class="muted">{e(t["dash_empty"])}</p>'
+
+    # ---- the same figures as the shop's code gets them. The invoice is
+    # shown by chosen fields: its payer, hash and order id stay here.
+    sample = [{k: v for k, v in invoice.items() if k in INVOICE_FIELDS} for invoice in data["invoices"][:1]]
+    code = (
+        raw_block("stats", "getStats", f'<b>GET</b> /getStats?start_at={e(data["since"])}',
+                  json.dumps(stats), opened=True)
+        + raw_block("balance", "getBalance", "<b>GET</b> /getBalance", json.dumps(data["balance"]))
+        + raw_block("invoices", "getInvoices", f"<b>GET</b> /getInvoices?count={DASH_ROWS}",
+                    json.dumps({"items": sample}))
+        + f'<p class="code-note">{e(t["dash_part"])}</p>'
+    )
+    return f"""<ul class="grid-4 stats">{tiles}</ul>
+<div class="panel dash-panel">
+<div class="panel-head dash-head"><h2>{e(t["dash_invoices"])}</h2>
+<p class="live-note"><i class="pulse"></i>{e(t["dash_live"])}</p></div>
+{table}
+</div>
+<div class="sec-head dash-how">
+<div class="sec-title"><span class="eyebrow">{e(t["dash_code"])}</span><h2 class="display h2">{e(t["dash_code_h2"])}</h2></div>
+<p class="muted sec-aside">{e(t["dash_code_aside"])}</p>
+</div>
+<div class="built">{code}</div>"""
+
+
+def dash_mine(request: web.Request) -> str:
+    """The visitor's own order (they came from its page): its row is marked."""
+    asked = request.query.get("order", "")
+    return asked if len(asked) == 32 and all(c in "0123456789abcdef" for c in asked) else ""
+
+
+def dash_version(inner: str) -> str:
+    return hashlib.sha256(inner.encode()).hexdigest()[:12]
+
+
+SHOTS = ("app", "stats", "sales", "buyers")  # static/shots/<lang>/<name>.webp, 390x844 at 2x
+
+
+async def dashboard(request: web.Request) -> web.Response:
+    lang = lang_of(request)
+    t = TEXTS[lang]
+    data = await dash_data()
+    if data is None:
+        return notice(t, lang, t["dash_failed"])
+    inner = dash_html(data, t, dash_mine(request))
+    docs = out(site(lang, "api/"), e(t["api"]), "btn btn-ghost-light")
+    phones = "".join(
+        f'<li><img src="/static/shots/{lang}/{name}.webp?v={ASSETS}" alt="" width="390" height="844" loading="lazy">'
+        f'<h3>{e(t[f"app_{n}"])}</h3><p class="muted">{e(t[f"app_{n}_sub"])}</p></li>'
+        for n, name in enumerate(SHOTS, 1)
+    )
+    body = f"""
+<section class="hero"><div class="wrap">
+<p class="eyebrow rise"><span class="dot-live"></span>{e(t["testnet"])}</p>
+<h1 class="display rise rise-2">{e(t["dash_h1"])}</h1>
+<p class="hero-lead rise rise-3">{e(t["dash_lead"])}</p>
+</div></section>
+<section class="dash-sec"><div class="wrap">
+<div class="sec-head">
+<div class="sec-title"><span class="eyebrow">{e(t["app_title"])}</span><h2 class="display h2">{e(t["app_h2"])}</h2></div>
+<p class="muted sec-aside">{e(t["app_aside"])}</p>
+</div>
+<ul class="phones">{phones}</ul>
+<div class="phones-act">{out(TEST_BOT_URL, e(t["app_open"]) + ARROW, "btn btn-accent")}</div>
+</div></section>
+<section class="sec"><div class="wrap">
+<div class="sec-head">
+<div class="sec-title"><span class="eyebrow">{e(t["live_title"])}</span>
+<h2 class="display h2">{e(t["live_h2"])}</h2></div>
+<p class="muted sec-aside">{e(t["live_aside"])}</p>
+</div>
+<div id="dashboard" data-version="{dash_version(inner)}">{inner}</div>
+<div class="cta-band">
+<div><h2 class="display">{e(t["cta_h"])}</h2><p>{e(t["dash_cta_p"])}</p></div>
+<div class="cta-actions">{out(TEST_BOT_URL, e(t["app_open"]) + ARROW, "btn btn-white")}{docs}</div>
+</div>
+</div></section>"""
+    return page(t, lang, body, request.path, t["dash"])
+
+
+async def dashboard_state(request: web.Request) -> web.Response:
+    data = await dash_data()
+    if data is None:
+        raise web.HTTPServiceUnavailable()
+    inner = dash_html(data, TEXTS[lang_of(request)], dash_mine(request))
+    return web.json_response({"version": dash_version(inner), "html": inner})
+
 
 async def webhook(request: web.Request) -> web.Response:
     raw = await request.read()  # the RAW bytes: the signature covers them, not re-serialized JSON
@@ -898,6 +1208,8 @@ async def main() -> None:
     app.router.add_post("/order", create_order)
     app.router.add_get("/order/{order_id:[0-9a-f]{32}}", order_page)
     app.router.add_get("/order/{order_id:[0-9a-f]{32}}/state", order_state)
+    app.router.add_get("/dashboard", dashboard)
+    app.router.add_get("/dashboard/state", dashboard_state)
     app.router.add_post("/tgpay/store-webhook", webhook)
     app.router.add_get("/healthz", health)
     app.router.add_static("/static", STATIC)

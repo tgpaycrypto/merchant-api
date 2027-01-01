@@ -1080,6 +1080,131 @@ form[data-busy] .btn-buy:not([data-busy]) {
   line-height: 1.65;
 }
 
+/* ---- the merchant dashboard ---- */
+.hero-link {
+  margin-top: 12px;
+}
+.dash-sec {
+  padding-bottom: 8px;
+}
+.phones {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px;
+}
+.phones > li {
+  min-width: 0;
+}
+.phones img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--p-border);
+  border-radius: var(--p-r-xl);
+  background: var(--p-bg);
+}
+.phones h3 {
+  margin-top: 18px;
+  font: 700 18px/1.25 var(--p-font-ui);
+  letter-spacing: -0.01em;
+}
+.phones p {
+  margin-top: 4px;
+  font-size: 15px;
+}
+.phones-act {
+  margin-top: 32px;
+}
+.stats {
+  margin-bottom: 16px;
+}
+.stat {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  min-width: 0;
+  padding: 22px 24px 24px;
+  border: 1px solid var(--p-border);
+  border-radius: var(--p-r-lg);
+  background: var(--p-surface);
+}
+.stat-fig {
+  font: 800 clamp(28px, 2.8vw, 40px) / 1.1 var(--p-font-display);
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  color: var(--p-ink);
+  overflow-wrap: anywhere;
+}
+.stat-fig small {
+  font: 600 0.45em/1 var(--p-font-ui);
+  letter-spacing: 0;
+  color: var(--p-muted);
+}
+.stat p.muted {
+  font-size: 14px;
+}
+.dash-head {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+}
+.dash-head .live-note {
+  margin: 0;
+}
+.tbl-wrap {
+  overflow-x: auto;
+  margin-inline: -8px;
+}
+.tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+.tbl th,
+.tbl td {
+  padding: 14px 8px;
+  border-bottom: 1px solid var(--p-border);
+  text-align: start;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.tbl th {
+  font: 400 12px/1.3 var(--p-font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--p-muted);
+}
+.tbl tbody tr:last-child td {
+  border-bottom: 0;
+}
+.tbl .num {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.tbl .tnum {
+  font: 500 14px/1.5 var(--p-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.tbl tr.mine td {
+  background: var(--p-accent-soft);
+}
+.tbl tr.mine td:first-child {
+  border-start-start-radius: var(--p-r-sm);
+  border-end-start-radius: var(--p-r-sm);
+}
+.tbl tr.mine td:last-child {
+  border-start-end-radius: var(--p-r-sm);
+  border-end-end-radius: var(--p-r-sm);
+}
+.tag-mine {
+  margin-inline-start: 10px;
+  padding: 4px 8px;
+  border-radius: var(--p-r-pill);
+  background: var(--p-accent);
+  color: #fff;
+  font: 600 12px/1 var(--p-font-ui);
+}
+
 /* ---- a notice instead of a page (no such order, the limit, a failed call) ---- */
 .notice {
   display: grid;
@@ -1160,12 +1285,143 @@ form[data-busy] .btn-buy:not([data-busy]) {
   .order-split {
     gap: 32px;
   }
+  /* The app's screens scroll sideways, one and a bit on screen. */
+  .phones {
+    display: flex;
+    gap: 16px;
+    margin-inline: calc(-1 * var(--p-gutter));
+    padding-inline: var(--p-gutter);
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: var(--p-gutter);
+    scrollbar-width: none;
+  }
+  .phones::-webkit-scrollbar {
+    display: none;
+  }
+  .phones > li {
+    flex: 0 0 min(72%, 300px);
+    scroll-snap-align: start;
+  }
+}
+
+.dash-how {
+  margin-top: 56px;
+}
+.built {
+  display: grid;
+  gap: 12px;
+  max-width: 820px;
+}
+.built > * {
+  min-width: 0;
+  margin: 0;
+}
+
+/* ---- ≤ 760 px: the invoices table becomes a list of cards ---- */
+@media (max-width: 760px) {
+  .tbl-wrap {
+    margin-inline: 0;
+    overflow: visible;
+  }
+  .tbl thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .tbl,
+  .tbl tbody {
+    display: block;
+  }
+  /* Two lines a card: the item and its price, the status and the time;
+     a paid one adds what came and what the shop got. */
+  .tbl tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px 12px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--p-border);
+  }
+  .tbl tbody tr:last-child {
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+  .tbl td {
+    display: block;
+    padding: 0;
+    border: 0;
+    white-space: normal;
+  }
+  .tbl .c-id {
+    display: none;
+    order: 0;
+  }
+  .tbl .c-item {
+    order: 1;
+    font-weight: 600;
+  }
+  .tbl .c-price {
+    order: 2;
+    font-weight: 600;
+  }
+  .tbl .c-status {
+    order: 3;
+  }
+  .tbl .c-when {
+    order: 4;
+    text-align: end;
+    color: var(--p-muted);
+  }
+  .tbl .c-paid,
+  .tbl .c-credited {
+    order: 5;
+    grid-column: 1 / -1;
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .tbl .c-paid::before,
+  .tbl .c-credited::before {
+    content: attr(data-label);
+    color: var(--p-muted);
+    font-size: 14px;
+  }
+  .tbl td.none {
+    display: none;
+  }
+  .tbl tr.mine {
+    margin-inline: -12px;
+    padding-inline: 12px;
+    border-radius: var(--p-r-sm);
+    background: var(--p-accent-soft);
+  }
+  .tbl tr.mine td {
+    background: none;
+    border-radius: 0;
+  }
+  .tbl tr.mine .c-id {
+    display: block;
+    grid-column: 1 / -1;
+  }
+  .tbl tr.mine .c-id .tnum {
+    display: none;
+  }
+  .tbl tr.mine .tag-mine {
+    margin: 0;
+  }
 }
 
 /* ---- ≤ 600 px ---- */
 @media (max-width: 600px) {
   .grid-4 {
     grid-template-columns: 1fr;
+  }
+  .grid-4.stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
   }
   .foot {
     grid-template-columns: 1fr 1fr;
@@ -1276,6 +1532,9 @@ form[data-busy] .btn-buy:not([data-busy]) {
   }
   .order-sec {
     padding-top: 12px;
+  }
+  .stat {
+    padding: 18px 20px 20px;
   }
   .flow h3 {
     font-size: 20px;

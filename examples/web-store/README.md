@@ -25,9 +25,22 @@ What happens on **Buy**:
 
 Orders and seen update ids live in SQLite (`DB_PATH`) and are dropped after a week.
 
-The code that talks to the API is all in `app.py`. The look is in `static/`: one stylesheet, one
-small script (the request preview on the catalog, the live order page), the fonts and the logo. The
-pages work with the script switched off.
+## The merchant's side
+
+`/dashboard` shows what the shop's owner sees. Its first block is four pictures of the screens every
+app gets in the TgPay Crypto Mini App (the app itself, statistics, sales, buyers), with sample data.
+Its second block is this shop, live: the balance (`getBalance`), the sales, the paid invoices and the
+conversion of the last seven days (`getStats`) and the latest invoices (`getInvoices`). Under them the
+page shows the same answers as code.
+
+Three things in that code are worth copying into a dashboard of your own:
+
+- **One answer for every visitor.** `dash_data()` keeps the three reads for 15 seconds, so the page
+  costs the API the same at any traffic.
+- **Chosen fields, never the answer itself.** An invoice carries the payer's Telegram id, its public
+  hash and the order id in `payload`; the page draws the item, the amounts, the status and the time.
+- **The order that brought the visitor is found on the server.** The paid order's page links to
+  `/dashboard?order=<id>`; the row is marked by comparing the id with `payload`, which stays there.
 
 ## Run it
 

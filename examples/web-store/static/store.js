@@ -77,6 +77,44 @@
     });
   }
 
+  // ---- the dashboard: fresh figures without a reload
+  var dash = document.getElementById("dashboard");
+  if (dash) {
+    var dashUrl = location.pathname + "/state" + location.search;
+    var dashTimer = null;
+    var ask = function () {
+      fetch(dashUrl, { cache: "no-store" })
+        .then(function (r) {
+          return r.ok ? r.json() : null;
+        })
+        .then(function (state) {
+          if (!state || state.version === dash.dataset.version) return;
+          // The code windows the visitor opened stay open.
+          var open = {};
+          dash.querySelectorAll("details[data-key]").forEach(function (d) {
+            open[d.dataset.key] = d.open;
+          });
+          dash.innerHTML = state.html;
+          dash.dataset.version = state.version;
+          dash.querySelectorAll("details[data-key]").forEach(function (d) {
+            if (d.dataset.key in open) d.open = open[d.dataset.key];
+          });
+        })
+        .catch(function () {})
+        .then(function () {
+          clearTimeout(dashTimer);
+          if (!document.hidden) dashTimer = setTimeout(ask, 20000);
+        });
+    };
+    dashTimer = setTimeout(ask, 20000);
+    // A hidden tab does not ask; coming back to it asks at once.
+    document.addEventListener("visibilitychange", function () {
+      clearTimeout(dashTimer);
+      if (!document.hidden) ask();
+    });
+    return;
+  }
+
   // ---- the order: the countdown and the state, without a reload
   var box = document.getElementById("order");
   if (!box) return;
