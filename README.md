@@ -135,6 +135,11 @@ A complete bot built on these pieces: [`examples/telegram-bot/`](examples/telegr
 private channel for $1 in any cryptocurrency (aiogram 3, SQLite, Docker). It runs on the testnet as
 [@tgpaycrypto_demo_bot](https://t.me/tgpaycrypto_demo_bot).
 
+A web shop built on the same pieces: [`examples/web-store/`](examples/web-store/) sells three items
+for US dollars, paid from a TgPay Crypto wallet or by a transfer to the invoice's address on a plain
+web page (aiohttp, SQLite, Docker). It runs on the testnet at
+[demo.tgpaycrypto.com](https://demo.tgpaycrypto.com).
+
 ## Support
 
 - Telegram: [@tgpaycryptobot](https://t.me/tgpaycryptobot) · news: [@tgpaycrypto_en](https://t.me/tgpaycrypto_en)
