@@ -41,6 +41,8 @@ DOCS_URL = os.environ.get("DOCS_URL", "https://docs.tgpaycrypto.com")
 SITE_URL = "https://tgpaycrypto.com"
 BOT_URL = "https://t.me/tgpaycryptobot"
 TEST_BOT_URL = "https://t.me/tgpaycrypto_testnet_bot"
+# The Merchant API section of the Mini App, where an app is created.
+TEST_APP_URL = TEST_BOT_URL + "?startapp=developers"
 
 # The look lives in static/: the stylesheet, the script, the fonts, the logo.
 STATIC = Path(__file__).parent / "static"
@@ -172,7 +174,7 @@ TEXTS = {
         "app_3_sub": "Sales and revenue for every day of the period.",
         "app_4": "Buyers",
         "app_4_sub": "Who pays, and how much each customer has brought.",
-        "app_open": "Open in the test bot",
+        "app_open": "Create an app in the test bot",
         "live_title": "Live",
         "live_h2": "This shop right now",
         "live_aside": "The balance, the sales and the latest invoices of this demo shop. Buy something and "
@@ -306,7 +308,7 @@ TEXTS = {
         "app_3_sub": "Продажи и выручка за каждый день периода.",
         "app_4": "Покупатели",
         "app_4_sub": "Кто платит и сколько принёс каждый покупатель.",
-        "app_open": "Открыть в тестовом боте",
+        "app_open": "Создать приложение в тестовом боте",
         "live_title": "Вживую",
         "live_h2": "Этот магазин сейчас",
         "live_aside": "Баланс, продажи и последние счета этого демо-магазина. Купите что-нибудь — и ваш заказ "
@@ -1133,7 +1135,7 @@ async def dashboard(request: web.Request) -> web.Response:
 <p class="muted sec-aside">{e(t["app_aside"])}</p>
 </div>
 <ul class="phones">{phones}</ul>
-<div class="phones-act">{out(TEST_BOT_URL, e(t["app_open"]) + ARROW, "btn btn-accent")}</div>
+<div class="phones-act">{out(TEST_APP_URL, e(t["app_open"]) + ARROW, "btn btn-accent")}</div>
 </div></section>
 <section class="sec"><div class="wrap">
 <div class="sec-head">
@@ -1144,7 +1146,7 @@ async def dashboard(request: web.Request) -> web.Response:
 <div id="dashboard" data-version="{dash_version(inner)}">{inner}</div>
 <div class="cta-band">
 <div><h2 class="display">{e(t["cta_h"])}</h2><p>{e(t["dash_cta_p"])}</p></div>
-<div class="cta-actions">{out(TEST_BOT_URL, e(t["app_open"]) + ARROW, "btn btn-white")}{docs}</div>
+<div class="cta-actions">{out(TEST_APP_URL, e(t["app_open"]) + ARROW, "btn btn-white")}{docs}</div>
 </div>
 </div></section>"""
     return page(t, lang, body, request.path, t["dash"])
